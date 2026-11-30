@@ -420,6 +420,22 @@ textarea {
 .filter-bar .field {
   margin: 0;
 }
+.status-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: end;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.status-row .field {
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .status-row {
+    grid-template-columns: 1fr;
+  }
+}
 .cases-grid {
   display: grid;
   gap: 16px;

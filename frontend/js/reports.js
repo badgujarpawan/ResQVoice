@@ -259,6 +259,8 @@ export async function detail(id, hospital) {
     (hospital ? "/hospital/cases/" : "/reports/") + encodeURIComponent(id);
   const r = await api(path);
   main.innerHTML =
+    '<div class="stack">' +
+    '<div>' +
     b("back", hospital ? "Hospital dashboard" : "My reports", "←", "back") +
     title(
       (r.sample ? "Sample data · " : "") +
@@ -266,17 +268,25 @@ export async function detail(id, hospital) {
       r.category + " report",
       r.id,
     ) +
-    '<div id="commands" class="panel"></div><div id="detail"></div><details class="card"><summary>◷ Audit log</summary><div id="audit"></div></details>';
+    '</div>' +
+    '<div id="commands" class="card stack"></div><div id="detail"></div><details class="card"><summary>◷ Audit log</summary><div id="audit"></div></details>' +
+    '</div>';
   bind("back", () => go(hospital ? "hospital" : "mine"));
   $("#commands").innerHTML = hospital
-    ? "<h2>Case actions · SIMULATED</h2>" +
+    ? '<h2 style="margin:0;">Case actions · SIMULATED</h2>' +
+      '<div>' +
       area("caseNote", "Case note or pre-arrival information") +
-      b("note", "Save note", "✎") +
+      '<div class="actions">' +
+      b("note", "Save note", "✎", "secondary") +
+      "</div></div>" +
       (state.actor.role === "medical"
         ? ""
-        : '<div class="actions">' +
-          b("review", "Mark as reviewed", "✓") +
+        : '<div class="actions" style="margin-top:0;">' +
+          b("review", "Mark as reviewed", "✓", "primary") +
           b("request", "Request more information", "?") +
+          b("close", "Close demo case", "×") +
+          "</div>" +
+          '<div class="status-row">' +
           '<label class="field"><span>▤ Demo status</span><select id="caseStatus">' +
           statuses
             .map(
@@ -289,8 +299,7 @@ export async function detail(id, hospital) {
             )
             .join("") +
           "</select></label>" +
-          b("status", "Save status", "✓") +
-          b("close", "Close demo case", "×") +
+          b("status", "Save status", "✓", "secondary") +
           "</div>")
     : '<div class="actions">' +
       (r.confirmed
