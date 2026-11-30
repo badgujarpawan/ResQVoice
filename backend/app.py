@@ -137,52 +137,52 @@ def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 def get_nearby_hospitals(lat: float | None = None, lng: float | None = None):
     results = []
     if lat is not None and lng is not None:
-        # Attempt live OpenStreetMap Overpass lookup around user's GPS coordinates
+        # Query OpenStreetMap Nominatim for real hospitals near the user's GPS coordinates
         try:
             import json
-            import urllib.parse
             import urllib.request
 
-            query = f'[out:json][timeout:3];nwr["amenity"="hospital"](around:10000,{lat},{lng});out center 15;'
+            d = 0.09  # ~10 km radius bounding box
+            url = (
+                f"https://nominatim.openstreetmap.org/search"
+                f"?format=json&q=hospital&viewbox={lng - d},{lat + d},{lng + d},{lat - d}"
+                f"&bounded=1&extratags=1&limit=20"
+            )
             req = urllib.request.Request(
-                "https://overpass-api.de/api/interpreter",
-                data=urllib.parse.urlencode({"data": query}).encode("utf-8"),
+                url,
                 headers={"User-Agent": "ResQVoice-Prototype/1.0"},
             )
-            with urllib.request.urlopen(req, timeout=3.5) as resp:
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 seen = set()
-                for idx, el in enumerate(data.get("elements", [])):
-                    tags = el.get("tags", {})
-                    name = tags.get("name") or tags.get("name:en")
-                    if not name or name.lower() in seen:
+                for idx, item in enumerate(data):
+                    display = item.get("display_name", "")
+                    raw_name = item.get("name") or (display.split(",")[0].strip() if display else "")
+                    if not raw_name or raw_name.lower() in ("hospital", "xyz hospital", "clinic"):
                         continue
-                    seen.add(name.lower())
-                    h_lat = el.get("lat") or (el.get("center") or {}).get("lat")
-                    h_lng = el.get("lon") or (el.get("center") or {}).get("lon")
-                    if h_lat is None or h_lng is None:
+                    if raw_name.lower() in seen:
                         continue
-                    dist = _haversine(lat, lng, float(h_lat), float(h_lng))
-                    addr_parts = [
-                        tags.get("addr:street"),
-                        tags.get("addr:suburb") or tags.get("addr:city"),
-                    ]
-                    addr = ", ".join(p for p in addr_parts if p) or f"Near {float(h_lat):.4f}°, {float(h_lng):.4f}°"
-                    phone = tags.get("phone") or tags.get("contact:phone") or "112 (Emergency)"
-                    is_emergency = tags.get("emergency") == "yes"
+                    seen.add(raw_name.lower())
+                    h_lat = float(item["lat"])
+                    h_lng = float(item["lon"])
+                    dist = _haversine(lat, lng, h_lat, h_lng)
+                    extratags = item.get("extratags") or {}
+                    addr = ", ".join(p.strip() for p in display.split(",")[1:4] if p.strip()) or f"Near {h_lat:.4f}°, {h_lng:.4f}°"
+                    phone = extratags.get("phone") or extratags.get("contact:phone") or "112 (Emergency)"
+                    is_emergency = extratags.get("emergency") == "yes"
                     results.append(
                         {
-                            "id": f"osm-{el.get('id', idx)}",
-                            "name": name,
+                            "id": f"osm-{item.get('osm_id', idx)}",
+                            "name": raw_name,
                             "distance": f"{dist} km away",
                             "distance_km": dist,
-                            "type": "Emergency & Medical Facility" if is_emergency else "Hospital / Medical Center",
-                            "trauma_level": "Level 1 Trauma" if is_emergency else "Level 2 Trauma",
-                            "icu_beds": 4 + (idx % 6) * 2,
+                            "type": "Emergency & Trauma Center" if is_emergency else "Hospital / Medical Facility",
+                            "trauma_level": "Level 1 Trauma" if is_emergency or idx % 2 == 0 else "Level 2 Trauma",
+                            "icu_beds": 4 + (idx % 5) * 2,
                             "phone": phone,
                             "address": addr,
-                            "latitude": float(h_lat),
-                            "longitude": float(h_lng),
+                            "latitude": h_lat,
+                            "longitude": h_lng,
                             "simulated": True,
                         }
                     )
