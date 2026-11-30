@@ -106,13 +106,6 @@ function landing() {
     ) +
     '</h2><p>Review reports explicitly shared with your fictional hospital.</p><span class="badge">SIMULATED</span><div class="actions">' +
     b("staff", "Hospital login · Emergency dashboard", "→", "secondary") +
-    "</div></article>" +
-    '<article class="card portal hospital"><div class="symbol" aria-hidden="true">⌖</div><h2>' +
-    esc(
-      tr("Nearby hospitals", "निकटतम अस्पताल", "जवळची रुग्णालये", "Nearby hospitals"),
-    ) +
-    '</h2><p>Browse regional trauma centers, distances, and simulated bed availability.</p><span class="badge">SIMULATED</span><div class="actions">' +
-    b("hospitals", "Nearby hospitals directory", "→", "secondary") +
     "</div></article></section>" +
     (state.actor
       ? '<div class="actions">' +
@@ -122,7 +115,6 @@ function landing() {
       : "");
   bind("user", () => go("user-login"));
   bind("staff", () => go("hospital-login"));
-  bind("hospitals", () => go("nearby-hospitals"));
   bind("resume", () => go(state.actor.role === "user" ? "report" : "hospital"));
   bind("guest", async () => {
     if (state.actor?.guest) return go("report");
