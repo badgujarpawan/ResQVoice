@@ -25,13 +25,9 @@ import { nearbyHospitalsView } from "./hospitals_tab.js";
 
 function controls() {
   $("#language").value = state.language;
-  document.body.classList.toggle("simple", state.simple);
   document.documentElement.lang = lang() === "mix" ? "hi" : lang();
-  $("#simple").setAttribute("aria-pressed", state.simple);
-  $("#simple").textContent =
-    "◐ " +
-    tr("Simple Mode", "सरल मोड", "सोपा मोड", "Simple Mode") +
-    (state.simple ? " ✓" : "");
+  const logoutBtn = $("#nav-logout");
+  if (logoutBtn) logoutBtn.hidden = !state.actor;
 }
 function remember(a) {
   state.actor = a;
@@ -89,16 +85,6 @@ function landing() {
       "→",
       "primary",
     ) +
-    b(
-      "guest",
-      tr(
-        "Continue as guest",
-        "अतिथि के रूप में जारी रखें",
-        "पाहुणे म्हणून पुढे जा",
-        "Guest ke roop mein",
-      ),
-      "♙",
-    ) +
     "</div></article>" +
     '<article class="card portal hospital"><div class="symbol" aria-hidden="true">✚</div><h2>' +
     esc(
@@ -116,11 +102,6 @@ function landing() {
   bind("user", () => go("user-login"));
   bind("staff", () => go("hospital-login"));
   bind("resume", () => go(state.actor.role === "user" ? "report" : "hospital"));
-  bind("guest", async () => {
-    if (state.actor?.guest) return go("report");
-    await api("/auth/guest", "POST");
-    await afterLogin("report");
-  });
   bind("logout", () => go("logout"));
 }
 function authForm(isHospital, register) {
@@ -307,11 +288,6 @@ async function render() {
 $("#language").onchange = (e) => {
   state.language = e.target.value;
   localStorage.setItem("rq-language", state.language);
-  render();
-};
-$("#simple").onclick = () => {
-  state.simple = !state.simple;
-  localStorage.setItem("rq-simple", state.simple ? "yes" : "no");
   render();
 };
 window.addEventListener("hashchange", render);
