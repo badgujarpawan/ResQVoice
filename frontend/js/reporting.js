@@ -181,6 +181,22 @@ function home() {
         "Apne shabdon mein boliye ya type kijiye.",
       ),
     ) +
+      '<section class="panel optional"><h2>' +
+      esc(
+        tr(
+          "Incident category",
+          "घटना का प्रकार",
+          "घटनेचा प्रकार",
+          "Incident type",
+        ),
+      ) +
+      '</h2><div class="chips">' +
+      categories
+        .map((c, i) =>
+          b("cat" + i, categoryLabel(c), ["✚", "◇", "♨", "◎", "…"][i]),
+        )
+        .join("") +
+      "</div></section>" +
       '<section class="card">' +
       area("statement", txt(), d.corrected) +
       '<div class="actions">' +
@@ -201,22 +217,6 @@ function home() {
         "→",
         "secondary",
       ) +
-      "</div></section>" +
-      '<section class="panel optional"><h2>' +
-      esc(
-        tr(
-          "Incident category",
-          "घटना का प्रकार",
-          "घटनेचा प्रकार",
-          "Incident type",
-        ),
-      ) +
-      '</h2><div class="chips">' +
-      categories
-        .map((c, i) =>
-          b("cat" + i, categoryLabel(c), ["✚", "◇", "♨", "◎", "…"][i]),
-        )
-        .join("") +
       "</div></section>" +
       '<section class="panel optional"><h2>' +
       esc(tr("WhisperFlow voice samples", "व्हिस्परफ्लो आवाजाचे नमुने", "व्हिस्परफ्लो आवाजाचे नमुने", "WhisperFlow samples")) +
