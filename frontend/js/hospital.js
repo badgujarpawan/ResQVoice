@@ -28,6 +28,8 @@ export async function hospital() {
     (state.actor.role === "admin"
       ? b("admin", "Hospital and staff", "⚙")
       : "") +
+    b("nearby", "Nearby Hospitals Directory", "✚") +
+    b("exitDashboard", "Exit Dashboard", "↪") +
     b("logout", "Sign out", "↪") +
     '</div><section id="metrics" class="metrics"></section>' +
     '<section class="panel grid">' +
@@ -80,6 +82,8 @@ export async function hospital() {
   $("[name=query]").oninput = render;
   $("#filter").onchange = render;
   bind("admin", () => go("hospital-admin"));
+  bind("nearby", () => go("nearby-hospitals"));
+  bind("exitDashboard", () => go("logout"));
   bind("logout", () => go("logout"));
   const update = async (active = () => true) => {
     const result = await api("/hospital/cases");

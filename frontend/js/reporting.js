@@ -218,6 +218,13 @@ function home() {
         )
         .join("") +
       "</div></section>" +
+      '<section class="panel optional"><h2>' +
+      esc(tr("WhisperFlow voice samples", "व्हिस्परफ्लो आवाजाचे नमुने", "व्हिस्परफ्लो आवाजाचे नमुने", "WhisperFlow samples")) +
+      '</h2><div class="chips">' +
+      b("sampleAccident", "Accident (Hinglish)", "◇") +
+      b("sampleElderly", "Elderly Fall (Marathi)", "◇") +
+      b("sampleFire", "Kitchen Fire (English)", "◇") +
+      "</div></section>" +
       '<details class="card"><summary>＋ ' +
       esc(
         tr(
@@ -278,29 +285,119 @@ function home() {
       home();
     });
   });
+
+  const loadVoiceSample = async (text, language, category) => {
+    d.original = text;
+    d.corrected = text;
+    d.language = language;
+    d.category = category;
+    d.sample = true;
+    try {
+      notice("Transcribing via WhisperFlow v2...");
+      const res = await api("/whisper/transcribe", "POST", { text, language });
+      if (res && res.entities) {
+        if (res.entities.count_people) d.count_people = res.entities.count_people;
+        if (res.entities.place) d.place = res.entities.place;
+        if (res.entities.category) d.category = res.entities.category;
+      }
+    } catch (_) {}
+    save();
+    stage("edit");
+  };
+
+  bind("sampleAccident", () =>
+    loadVoiceSample(
+      "Bhai accident ho gaya, Hinjewadi chowk pe, do log zakhmi hain.",
+      "mix",
+      "Accident",
+    ),
+  );
+  bind("sampleElderly", () =>
+    loadVoiceSample(
+      "आजोबा खाली पडले आहेत, ते बोलत नाहीयेत.",
+      "mr",
+      "Medical",
+    ),
+  );
+  bind("sampleFire", () =>
+    loadVoiceSample(
+      "There is a fire in my kitchen. My family is inside.",
+      "en",
+      "Fire",
+    ),
+  );
+
   bind("history", () => go("mine"));
   bind("demo", () => stage("demo"));
   bind("test", () => stage("test"));
   bind("logout", () => go("logout"));
+
   const extras = $("#extras");
   extras.innerHTML =
+    '<div class="stack">' +
     '<label class="check"><input type="checkbox" id="gps" ' +
     (d.gps_consent ? "checked" : "") +
     ">⌖ " +
     esc(
       tr(
-        "Use my GPS location",
-        "मेरा GPS स्थान जोड़ें",
-        "माझे GPS स्थान जोडा",
-        "Mera GPS use karein",
+        "Use my GPS location (live tracking)",
+        "मेरा GPS स्थान जोड़ें (लाइव ट्रैकिंग)",
+        "माझे GPS स्थान जोडा (थेट ट्रॅकिंग)",
+        "Mera GPS use karein (live tracking)",
       ),
     ) +
     "</label>" +
-    field("manual", "Manual location", d.place === NR ? "" : d.place) +
+    '<div class="actions" style="margin-top:0.25rem;">' +
+    b("simulateGps", "📍 Simulate GPS (Pune Hinjewadi)", "⌖", "optional") +
+    "</div>" +
+    '<div id="gpsStatusBox"></div>' +
+    '<div id="gpsMapContainer"></div>' +
+    field("manual", "Manual location / Landmark", d.place === NR ? "" : d.place) +
     '<p id="accuracy" class="muted"></p>' +
     '<label class="field"><span>▧ Optional photograph · JPEG or PNG, up to 2 MiB</span><input type="file" id="photo" accept="image/jpeg,image/png"></label><p id="photoState"></p>' +
     b("retryPhoto", "Retry photo", "↻") +
-    b("removePhoto", "Remove photo", "×");
+    b("removePhoto", "Remove photo", "×") +
+    "</div>";
+
+  const renderGpsUi = () => {
+    const box = $("#gpsStatusBox");
+    const mapBox = $("#gpsMapContainer");
+    if (!box || !mapBox) return;
+    if (d.latitude != null && d.longitude != null) {
+      box.innerHTML = `<span class="gps-status-pill active">⌖ Live GPS Active: ${d.latitude.toFixed(5)}° N, ${d.longitude.toFixed(5)}° E (Radius: ±${Math.round(d.accuracy || 15)}m)</span>`;
+      const lat = Number(d.latitude);
+      const lon = Number(d.longitude);
+      const delta = 0.005;
+      const bbox = `${lon - delta},${lat - delta},${lon + delta},${lat + delta}`;
+      mapBox.innerHTML = `
+        <div class="gps-map-box">
+          <iframe class="gps-map-iframe" src="https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lon}" loading="lazy"></iframe>
+        </div>
+      `;
+    } else if (d.gps_consent) {
+      box.innerHTML = `<span class="gps-status-pill">⌖ Acquiring live GPS lock...</span>`;
+      mapBox.innerHTML = "";
+    } else {
+      box.innerHTML = "";
+      mapBox.innerHTML = "";
+    }
+  };
+
+  bind("simulateGps", () => {
+    d.gps_consent = true;
+    if ($("#gps")) $("#gps").checked = true;
+    Object.assign(d, {
+      latitude: 18.5913,
+      longitude: 73.7389,
+      accuracy: 12.0,
+      place: d.place === NR || !d.place ? "Hinjewadi Chowk, Pune" : d.place,
+    });
+    if ($("[name=manual]")) $("[name=manual]").value = d.place;
+    save();
+    renderGpsUi();
+    notice("Simulated live GPS set to Hinjewadi Chowk, Pune (±12m).");
+  });
+
   const showPhoto = (msg) => {
     $("#photoState").textContent =
       msg || (d.photo ? "Photo attached." : "No photo attached.");
@@ -312,16 +409,20 @@ function home() {
       d.accuracy != null ? "GPS radius ±" + Math.round(d.accuracy) + " m" : "";
   };
   acc();
+  renderGpsUi();
+
   $("[name=manual]").oninput = (e) => {
     d.place = e.target.value || NR;
     save();
   };
+
   $("#gps").onchange = (e) => {
     const enabled = e.target.checked;
     d.gps_consent = enabled;
     d.latitude = d.longitude = d.accuracy = null;
     save();
     acc();
+    renderGpsUi();
     if (!enabled) return;
     const key = d.draft_key;
     const denied = () => {
@@ -329,35 +430,34 @@ function home() {
       d.gps_consent = false;
       save();
       if ($("#gps")) $("#gps").checked = false;
+      renderGpsUi();
       notice("GPS unavailable. Enter the location manually.");
     };
     if (!navigator.geolocation || state.failure === "gps") {
       state.failure = "";
       return denied();
     }
+    const updatePos = (p) => {
+      if (d.draft_key !== key || !d.gps_consent) return;
+      Object.assign(d, {
+        latitude: p.coords.latitude,
+        longitude: p.coords.longitude,
+        accuracy: p.coords.accuracy,
+        place: d.place === NR || !d.place ? "Near Pune Hinjewadi Coordinates (" + p.coords.latitude.toFixed(4) + ", " + p.coords.longitude.toFixed(4) + ")" : d.place,
+      });
+      if ($("[name=manual]")) $("[name=manual]").value = d.place;
+      save();
+      acc();
+      renderGpsUi();
+    };
     navigator.geolocation.getCurrentPosition(
-      (p) => {
-        if (d.draft_key !== key || !d.gps_consent) return;
-        if (
-          p.coords.accuracy > 100 &&
-          !window.confirm(
-            "Accuracy radius ±" +
-              Math.round(p.coords.accuracy) +
-              " metres. Include these coordinates?",
-          )
-        )
-          return denied();
-        Object.assign(d, {
-          latitude: p.coords.latitude,
-          longitude: p.coords.longitude,
-          accuracy: p.coords.accuracy,
-        });
-        save();
-        if ($("#accuracy")) acc();
-      },
+      updatePos,
       denied,
       { timeout: 10000, enableHighAccuracy: true },
     );
+    try {
+      navigator.geolocation.watchPosition(updatePos, () => {}, { enableHighAccuracy: true });
+    } catch (_) {}
   };
   async function upload() {
     const file = $("#photo").files[0];

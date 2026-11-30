@@ -125,7 +125,10 @@ function describe(r, hospital) {
         loc.accuracy == null ? NR : "±" + Math.round(loc.accuracy) + " m",
     }) +
     (coords
-      ? '<a class="btn" target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/?mlat=' +
+      ? `<div class="gps-map-box" style="margin-top:0.75rem; margin-bottom:0.75rem;">
+          <iframe class="gps-map-iframe" src="https://www.openstreetmap.org/export/embed.html?bbox=${Number(loc.longitude) - 0.005},${Number(loc.latitude) - 0.005},${Number(loc.longitude) + 0.005},${Number(loc.latitude) + 0.005}&layer=mapnik&marker=${Number(loc.latitude)},${Number(loc.longitude)}" loading="lazy"></iframe>
+        </div>` +
+        '<a class="btn" target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/?mlat=' +
         Number(loc.latitude) +
         "&amp;mlon=" +
         Number(loc.longitude) +

@@ -21,6 +21,7 @@ import { reporting } from "./reporting.js";
 import { mine, detail, paramedic } from "./reports.js";
 import { hospital, administration } from "./hospital.js";
 import { stopVoice } from "./voice.js";
+import { nearbyHospitalsView } from "./hospitals_tab.js";
 
 function controls() {
   $("#language").value = state.language;
@@ -106,6 +107,9 @@ function landing() {
     '</h2><p>Review reports explicitly shared with your fictional hospital.</p><span class="badge">SIMULATED</span><div class="actions">' +
     b("staff", "Hospital login · Emergency dashboard", "→", "secondary") +
     "</div></article></section>" +
+    '<div class="actions" style="margin-top:1rem;">' +
+    b("hospitals", "Nearby Hospitals Directory", "✚") +
+    "</div>" +
     (state.actor
       ? '<div class="actions">' +
         b("resume", "Continue as " + state.actor.name, "→") +
@@ -114,6 +118,7 @@ function landing() {
       : "");
   bind("user", () => go("user-login"));
   bind("staff", () => go("hospital-login"));
+  bind("hospitals", () => go("nearby-hospitals"));
   bind("resume", () => go(state.actor.role === "user" ? "report" : "hospital"));
   bind("guest", async () => {
     if (state.actor?.guest) return go("report");
@@ -255,6 +260,8 @@ async function render() {
   window.scrollTo(0, 0);
   try {
     if (!page || page === "home") return landing();
+    if (page === "nearby-hospitals" || page === "hospitals")
+      return await nearbyHospitalsView();
     if (
       [
         "hospital-login",

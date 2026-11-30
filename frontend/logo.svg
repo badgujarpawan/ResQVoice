@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <linearGradient id="rqGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c93442"/>
+      <stop offset="100%" stop-color="#9a1f2a"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded Badge -->
+  <rect x="5" y="5" width="90" height="90" rx="22" fill="url(#rqGrad)"/>
+  
+  <!-- Voice Waves (Soundwave Bars on sides) -->
+  <path d="M22 43 v14 M28 35 v30 M72 35 v30 M78 43 v14" 
+        stroke="rgba(255,255,255,0.5)" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- Emergency ECG Pulse / Lifeline combined with Voice Pulse -->
+  <path d="M 33 50 L 41 50 L 45 32 L 51 68 L 57 41 L 61 54 L 67 50" 
+        fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
