@@ -9,6 +9,7 @@ import {
   bind,
   notice,
   api,
+  readDraft,
 } from "./ui.js";
 
 const DEFAULT_HOSPITALS = [
@@ -68,8 +69,16 @@ const DEFAULT_HOSPITALS = [
 
 let activeFilter = "ALL";
 let userCoords = null;
+let autoGpsAttempted = false;
 
 export async function nearbyHospitalsView() {
+  if (!userCoords) {
+    const draft = readDraft();
+    if (draft && draft.latitude != null && draft.longitude != null) {
+      userCoords = { lat: draft.latitude, lng: draft.longitude };
+    }
+  }
+
   let list = DEFAULT_HOSPITALS;
   try {
     const query = userCoords
@@ -113,6 +122,10 @@ export async function nearbyHospitalsView() {
     )
     .join("");
 
+  const gpsPill = userCoords
+    ? `<div style="margin-bottom:1rem;"><span class="gps-status-pill active">⌖ Live System GPS: ${userCoords.lat.toFixed(4)}° N, ${userCoords.lng.toFixed(4)}° E (Showing nearest facilities)</span></div>`
+    : `<div style="margin-bottom:1rem;"><span class="gps-status-pill">⌖ Detecting system GPS to locate nearest hospitals...</span></div>`;
+
   main.innerHTML =
     '<div class="narrow">' +
     b("back", tr("Back to portal", "वापस जाएँ", "मागे जा", "Back"), "←") +
@@ -130,10 +143,10 @@ export async function nearbyHospitalsView() {
         "Verified emergency & trauma facilities",
       ),
       tr(
-        "Pune region emergency facilities with live trauma capabilities and simulated readiness telemetry.",
-        "पुणे क्षेत्र के आपातकालीन केंद्र और ट्रॉमा तत्परता की जानकारी।",
-        "पुणे परिसरातील आपत्कालीन केंद्रे आणि ट्रॉमा सज्जता.",
-        "Pune region emergency facilities and trauma readiness.",
+        "Emergency facilities automatically sorted by your device GPS coordinates with simulated readiness telemetry.",
+        "आपके GPS स्थान के अनुसार निकटतम आपातकालीन केंद्र।",
+        "तुमच्या GPS स्थानानुसार जवळची आपत्कालीन केंद्रे.",
+        "Emergency facilities sorted by your live GPS coordinates.",
       ),
     ) +
     '<div class="warn" style="margin-bottom:1rem; font-size:0.9rem;">' +
@@ -141,11 +154,12 @@ export async function nearbyHospitalsView() {
     "Never claim hospital bed availability or readiness without clinician verification. " +
     'In urgent life-threatening situations, dial <strong>112</strong> directly.' +
     "</div>" +
+    gpsPill +
     '<div class="chips" style="margin:1rem 0;">' +
     b("filter-all", "All Facilities", activeFilter === "ALL" ? "✓" : "") +
     b("filter-l1", "Level 1 Trauma", activeFilter === "L1" ? "✓" : "") +
     b("filter-l2", "Level 2 Trauma", activeFilter === "L2" ? "✓" : "") +
-    b("sort-gps", userCoords ? "Sorted by Live GPS ✓" : "Sort by My GPS", "⌖", "optional") +
+    b("sort-gps", userCoords ? "Refresh Live GPS" : "Sort by My GPS", "⌖", "optional") +
     "</div>" +
     '<div class="stack">' +
     cardsHtml +
@@ -165,24 +179,33 @@ export async function nearbyHospitalsView() {
     activeFilter = "L2";
     nearbyHospitalsView();
   });
-  bind("sort-gps", () => {
+  const fetchGps = (manual = false) => {
     if (!navigator.geolocation) {
-      userCoords = { lat: 18.5913, lng: 73.7389 };
-      notice("Using Hinjewadi Chowk coordinates to sort nearest hospitals.");
-      return nearbyHospitalsView();
+      if (manual) notice("Device GPS unavailable.");
+      return;
     }
     navigator.geolocation.getCurrentPosition(
       (p) => {
+        const changed =
+          !userCoords ||
+          Math.abs(userCoords.lat - p.coords.latitude) > 0.001 ||
+          Math.abs(userCoords.lng - p.coords.longitude) > 0.001;
         userCoords = { lat: p.coords.latitude, lng: p.coords.longitude };
-        notice("Sorted hospitals by your live GPS coordinates.");
-        nearbyHospitalsView();
+        if (manual) notice("Updated nearby hospitals using your system GPS.");
+        if ((changed || manual) && location.hash.includes("nearby-hospitals")) {
+          nearbyHospitalsView();
+        }
       },
       () => {
-        userCoords = { lat: 18.5913, lng: 73.7389 };
-        notice("GPS permission denied. Sorted from Hinjewadi Chowk, Pune.");
-        nearbyHospitalsView();
+        if (manual) notice("GPS permission denied or unavailable.");
       },
       { timeout: 6000, enableHighAccuracy: true },
     );
-  });
+  };
+  bind("sort-gps", () => fetchGps(true));
+
+  if (!autoGpsAttempted) {
+    autoGpsAttempted = true;
+    fetchGps(false);
+  }
 }

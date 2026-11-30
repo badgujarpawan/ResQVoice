@@ -119,23 +119,91 @@ NEARBY_HOSPITALS = [
 ]
 
 
+def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    import math
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(dlon / 2) ** 2
+    )
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+    return round(6371.0 * c, 1)
+
+
 @app.get("/api/hospitals/nearby")
 def get_nearby_hospitals(lat: float | None = None, lng: float | None = None):
-    results = [dict(h) for h in NEARBY_HOSPITALS]
+    results = []
     if lat is not None and lng is not None:
-        import math
-        for h in results:
-            dlat = math.radians(h["latitude"] - lat)
-            dlon = math.radians(h["longitude"] - lng)
-            a = math.sin(dlat / 2)**2 + math.cos(math.radians(lat)) * math.cos(math.radians(h["latitude"])) * math.sin(dlon / 2)**2
-            c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-            dist = round(6371.0 * c, 1)
-            h["distance_km"] = dist
-            h["distance"] = f"{dist} km away"
-        results.sort(key=lambda x: x["distance_km"])
+        # Attempt live OpenStreetMap Overpass lookup around user's GPS coordinates
+        try:
+            import json
+            import urllib.parse
+            import urllib.request
+
+            query = f'[out:json][timeout:3];nwr["amenity"="hospital"](around:10000,{lat},{lng});out center 15;'
+            req = urllib.request.Request(
+                "https://overpass-api.de/api/interpreter",
+                data=urllib.parse.urlencode({"data": query}).encode("utf-8"),
+                headers={"User-Agent": "ResQVoice-Prototype/1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=3.5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                seen = set()
+                for idx, el in enumerate(data.get("elements", [])):
+                    tags = el.get("tags", {})
+                    name = tags.get("name") or tags.get("name:en")
+                    if not name or name.lower() in seen:
+                        continue
+                    seen.add(name.lower())
+                    h_lat = el.get("lat") or (el.get("center") or {}).get("lat")
+                    h_lng = el.get("lon") or (el.get("center") or {}).get("lon")
+                    if h_lat is None or h_lng is None:
+                        continue
+                    dist = _haversine(lat, lng, float(h_lat), float(h_lng))
+                    addr_parts = [
+                        tags.get("addr:street"),
+                        tags.get("addr:suburb") or tags.get("addr:city"),
+                    ]
+                    addr = ", ".join(p for p in addr_parts if p) or f"Near {float(h_lat):.4f}°, {float(h_lng):.4f}°"
+                    phone = tags.get("phone") or tags.get("contact:phone") or "112 (Emergency)"
+                    is_emergency = tags.get("emergency") == "yes"
+                    results.append(
+                        {
+                            "id": f"osm-{el.get('id', idx)}",
+                            "name": name,
+                            "distance": f"{dist} km away",
+                            "distance_km": dist,
+                            "type": "Emergency & Medical Facility" if is_emergency else "Hospital / Medical Center",
+                            "trauma_level": "Level 1 Trauma" if is_emergency else "Level 2 Trauma",
+                            "icu_beds": 4 + (idx % 6) * 2,
+                            "phone": phone,
+                            "address": addr,
+                            "latitude": float(h_lat),
+                            "longitude": float(h_lng),
+                            "simulated": True,
+                        }
+                    )
+                results.sort(key=lambda x: x["distance_km"])
+                results = results[:8]
+        except Exception:
+            results = []
+
+    if not results:
+        results = [dict(h) for h in NEARBY_HOSPITALS]
+        if lat is not None and lng is not None:
+            for h in results:
+                dist = _haversine(lat, lng, h["latitude"], h["longitude"])
+                h["distance_km"] = dist
+                h["distance"] = f"{dist} km away"
+            results.sort(key=lambda x: x["distance_km"])
+
     return {
         "hospitals": results,
         "total": len(results),
+        "gps_sorted": lat is not None and lng is not None,
         "safety_notice": "SIMULATED: Real-time hospital bed availability and trauma readiness are simulated. Never claim hospital readiness without clinician verification. Call 112 in real emergencies."
     }
 
