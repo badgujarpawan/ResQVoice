@@ -386,22 +386,74 @@ textarea {
   overflow-wrap: anywhere;
 }
 .case {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.case .summary {
+  flex: 1;
+  align-content: start;
+}
+.case .btn {
+  margin-top: auto;
+  width: 100%;
+}
+.dash-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dash-head h1 {
+  margin: 0.25rem 0;
+}
+.dash-head .actions {
+  margin-top: 0;
+}
+.filter-bar {
   display: grid;
-  gap: 6px;
+  grid-template-columns: 2fr 1fr;
+  gap: 14px;
+  align-items: end;
+}
+.filter-bar .field {
+  margin: 0;
+}
+.cases-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+@media (max-width: 640px) {
+  .filter-bar {
+    grid-template-columns: 1fr;
+  }
 }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
 }
 .metric {
-  background: var(--soft);
-  padding: 12px;
-  border-radius: 12px;
+  background: white;
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .metric strong {
   display: block;
-  font-size: 1.5rem;
+  font-size: 1.65rem;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.metric span {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 600;
 }
 .mic {
   width: 80px;

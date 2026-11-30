@@ -19,20 +19,25 @@ import { caseCard } from "./reports.js";
 
 export async function hospital() {
   main.innerHTML =
+    '<div class="stack">' +
+    '<div class="dash-head">' +
+    '<div>' +
     title(
       "Hospital portal · SIMULATED",
       "Emergency dashboard",
       state.actor.hospital_name + " · " + state.actor.name,
     ) +
+    '</div>' +
     '<div class="actions">' +
     (state.actor.role === "admin"
       ? b("admin", "Hospital and staff", "⚙")
       : "") +
-    b("nearby", "Nearby Hospitals Directory", "✚") +
-    b("exitDashboard", "Exit Dashboard", "↪") +
-    b("logout", "Sign out", "↪") +
-    '</div><section id="metrics" class="metrics"></section>' +
-    '<section class="panel grid">' +
+    b("nearby", "Nearby Hospitals", "✚") +
+    b("exitDashboard", "Exit Dashboard", "↪", "secondary") +
+    '</div>' +
+    '</div>' +
+    '<section id="metrics" class="metrics"></section>' +
+    '<section class="panel filter-bar">' +
     field(
       "query",
       "Search ID, category, location or date",
@@ -45,7 +50,8 @@ export async function hospital() {
       .map((x) => "<option>" + esc(x) + "</option>")
       .join("") +
     "</select></label></section>" +
-    '<section id="hospitalList" class="grid"></section>';
+    '<section id="hospitalList" class="cases-grid"></section>' +
+    '</div>';
   let rows = [];
   function render() {
     if (!$("#hospitalList")) return;
@@ -60,7 +66,7 @@ export async function hospital() {
     $("#metrics").innerHTML = Object.entries(metrics)
       .map(
         ([k, v]) =>
-          '<div class="metric"><strong>' + v + "</strong>" + esc(k) + "</div>",
+          '<div class="metric"><strong>' + v + "</strong><span>" + esc(k) + "</span></div>",
       )
       .join("");
     const query = $("[name=query]").value.trim().toLowerCase(),
@@ -84,7 +90,6 @@ export async function hospital() {
   bind("admin", () => go("hospital-admin"));
   bind("nearby", () => go("nearby-hospitals"));
   bind("exitDashboard", () => go("logout"));
-  bind("logout", () => go("logout"));
   const update = async (active = () => true) => {
     const result = await api("/hospital/cases");
     if (active()) {
