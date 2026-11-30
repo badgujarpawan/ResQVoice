@@ -234,7 +234,7 @@ function home() {
           "Location aur photo (optional)",
         ),
       ) +
-      '</summary><div id="extras"></div></details>' +
+      ' <span id="gpsSummaryBadge"></span></summary><div id="extras"></div></details>' +
       '<div class="actions">' +
       b(
         "history",
@@ -362,9 +362,22 @@ function home() {
   const renderGpsUi = () => {
     const box = $("#gpsStatusBox");
     const mapBox = $("#gpsMapContainer");
+    const badge = $("#gpsSummaryBadge");
+    if (badge) {
+      if (d.latitude != null && d.longitude != null) {
+        badge.className = "gps-status-pill active";
+        badge.textContent = `⌖ GPS: ${d.latitude.toFixed(4)}°, ${d.longitude.toFixed(4)}° (±${Math.round(d.accuracy || 15)}m)`;
+      } else if (d.gps_consent) {
+        badge.className = "gps-status-pill";
+        badge.textContent = "⌖ Acquiring device GPS...";
+      } else {
+        badge.className = "";
+        badge.textContent = "";
+      }
+    }
     if (!box || !mapBox) return;
     if (d.latitude != null && d.longitude != null) {
-      box.innerHTML = `<span class="gps-status-pill active">⌖ Live GPS Active: ${d.latitude.toFixed(5)}° N, ${d.longitude.toFixed(5)}° E (Radius: ±${Math.round(d.accuracy || 15)}m)</span>`;
+      box.innerHTML = `<span class="gps-status-pill active">⌖ Live Device GPS: ${d.latitude.toFixed(5)}° N, ${d.longitude.toFixed(5)}° E (Accuracy: ±${Math.round(d.accuracy || 15)}m)</span>`;
       const lat = Number(d.latitude);
       const lon = Number(d.longitude);
       const delta = 0.005;
@@ -375,12 +388,83 @@ function home() {
         </div>
       `;
     } else if (d.gps_consent) {
-      box.innerHTML = `<span class="gps-status-pill">⌖ Acquiring live GPS lock...</span>`;
+      box.innerHTML = `<span class="gps-status-pill">⌖ Requesting device GPS coordinates...</span>`;
       mapBox.innerHTML = "";
     } else {
       box.innerHTML = "";
       mapBox.innerHTML = "";
     }
+  };
+
+  const reverseGeocode = async (lat, lon) => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3000);
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=16`,
+        { signal: controller.signal },
+      );
+      clearTimeout(timer);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.display_name) {
+          return data.display_name.split(",").slice(0, 3).join(",").trim();
+        }
+      }
+    } catch (_) {}
+    return `GPS: ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+  };
+
+  let gpsWatchId = null;
+  const startDeviceGpsFetch = (manualTrigger = false) => {
+    const key = d.draft_key;
+    d.gps_consent = true;
+    if ($("#gps")) $("#gps").checked = true;
+    renderGpsUi();
+    const denied = () => {
+      if (d.draft_key !== key) return;
+      d.gps_consent = false;
+      save();
+      if ($("#gps")) $("#gps").checked = false;
+      renderGpsUi();
+      if (manualTrigger) notice("Device GPS unavailable or permission denied. Enter location manually.");
+    };
+    if (!navigator.geolocation || state.failure === "gps") {
+      state.failure = "";
+      return denied();
+    }
+    const updatePos = async (p) => {
+      if (d.draft_key !== key || !d.gps_consent) return;
+      const isFirstFix = d.latitude == null;
+      Object.assign(d, {
+        latitude: p.coords.latitude,
+        longitude: p.coords.longitude,
+        accuracy: p.coords.accuracy,
+      });
+      if (d.place === NR || !d.place || d.place.startsWith("GPS:")) {
+        if (isFirstFix) {
+          d.place = `GPS: ${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`;
+          if ($("[name=manual]")) $("[name=manual]").value = d.place;
+          const resolved = await reverseGeocode(p.coords.latitude, p.coords.longitude);
+          if (d.draft_key === key && resolved && (d.place.startsWith("GPS:") || d.place === NR)) {
+            d.place = resolved;
+            if ($("[name=manual]")) $("[name=manual]").value = d.place;
+          }
+        }
+      }
+      save();
+      acc();
+      renderGpsUi();
+    };
+    navigator.geolocation.getCurrentPosition(
+      updatePos,
+      denied,
+      { timeout: 10000, enableHighAccuracy: true },
+    );
+    try {
+      if (gpsWatchId != null) navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = navigator.geolocation.watchPosition(updatePos, () => {}, { enableHighAccuracy: true });
+    } catch (_) {}
   };
 
   bind("simulateGps", () => {
@@ -411,6 +495,11 @@ function home() {
   acc();
   renderGpsUi();
 
+  // Automatically fetch the reporting user's device GPS coordinates when taking input
+  if (d.latitude == null && state.failure !== "gps" && navigator.geolocation) {
+    startDeviceGpsFetch(false);
+  }
+
   $("[name=manual]").oninput = (e) => {
     d.place = e.target.value || NR;
     save();
@@ -418,46 +507,19 @@ function home() {
 
   $("#gps").onchange = (e) => {
     const enabled = e.target.checked;
-    d.gps_consent = enabled;
-    d.latitude = d.longitude = d.accuracy = null;
-    save();
-    acc();
-    renderGpsUi();
-    if (!enabled) return;
-    const key = d.draft_key;
-    const denied = () => {
-      if (d.draft_key !== key) return;
+    if (!enabled) {
+      if (gpsWatchId != null) {
+        try { navigator.geolocation.clearWatch(gpsWatchId); } catch (_) {}
+        gpsWatchId = null;
+      }
       d.gps_consent = false;
-      save();
-      if ($("#gps")) $("#gps").checked = false;
-      renderGpsUi();
-      notice("GPS unavailable. Enter the location manually.");
-    };
-    if (!navigator.geolocation || state.failure === "gps") {
-      state.failure = "";
-      return denied();
-    }
-    const updatePos = (p) => {
-      if (d.draft_key !== key || !d.gps_consent) return;
-      Object.assign(d, {
-        latitude: p.coords.latitude,
-        longitude: p.coords.longitude,
-        accuracy: p.coords.accuracy,
-        place: d.place === NR || !d.place ? "Near Pune Hinjewadi Coordinates (" + p.coords.latitude.toFixed(4) + ", " + p.coords.longitude.toFixed(4) + ")" : d.place,
-      });
-      if ($("[name=manual]")) $("[name=manual]").value = d.place;
+      d.latitude = d.longitude = d.accuracy = null;
       save();
       acc();
       renderGpsUi();
-    };
-    navigator.geolocation.getCurrentPosition(
-      updatePos,
-      denied,
-      { timeout: 10000, enableHighAccuracy: true },
-    );
-    try {
-      navigator.geolocation.watchPosition(updatePos, () => {}, { enableHighAccuracy: true });
-    } catch (_) {}
+      return;
+    }
+    startDeviceGpsFetch(true);
   };
   async function upload() {
     const file = $("#photo").files[0];

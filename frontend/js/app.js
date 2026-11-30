@@ -26,7 +26,9 @@ import { nearbyHospitalsView } from "./hospitals_tab.js";
 function controls() {
   $("#language").value = state.language;
   document.documentElement.lang = lang() === "mix" ? "hi" : lang();
+  const loginBtn = $("#nav-login");
   const logoutBtn = $("#nav-logout");
+  if (loginBtn) loginBtn.hidden = !!state.actor;
   if (logoutBtn) logoutBtn.hidden = !state.actor;
 }
 function remember(a) {
@@ -96,13 +98,11 @@ function landing() {
     (state.actor
       ? '<div class="actions">' +
         b("resume", "Continue as " + state.actor.name, "→") +
-        b("logout", "Sign out", "↪") +
         "</div>"
       : "");
   bind("user", () => go("user-login"));
   bind("staff", () => go("hospital-login"));
   bind("resume", () => go(state.actor.role === "user" ? "report" : "hospital"));
-  bind("logout", () => go("logout"));
 }
 function authForm(isHospital, register) {
   const which = isHospital ? "hospital" : "user";
