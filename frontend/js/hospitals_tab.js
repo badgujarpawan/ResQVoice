@@ -4,8 +4,10 @@ import {
   tr,
   button as b,
   title,
+  pairs,
   go,
   bind,
+  notice,
   api,
 } from "./ui.js";
 
@@ -65,11 +67,15 @@ const DEFAULT_HOSPITALS = [
 ];
 
 let activeFilter = "ALL";
+let userCoords = null;
 
 export async function nearbyHospitalsView() {
   let list = DEFAULT_HOSPITALS;
   try {
-    const res = await api("/hospitals/nearby");
+    const query = userCoords
+      ? `?lat=${userCoords.lat}&lng=${userCoords.lng}`
+      : "";
+    const res = await api("/hospitals/nearby" + query);
     if (res && res.hospitals) list = res.hospitals;
   } catch (e) {
     // Fall back to pre-seeded regional data
@@ -84,22 +90,22 @@ export async function nearbyHospitalsView() {
   const cardsHtml = filtered
     .map(
       (h) => `
-    <article class="card">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; flex-wrap:wrap;">
+    <article class="card stack">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; flex-wrap:wrap;">
         <div>
           <h2 style="margin:0 0 0.25rem 0; font-size:1.25rem;">${esc(h.name)}</h2>
-          <p class="muted" style="margin:0; font-size:0.92rem;">📍 ${esc(h.address)}</p>
+          <p class="muted" style="margin:0; font-size:0.92rem;">⌖ ${esc(h.address)}</p>
         </div>
         <span class="badge">SIMULATED AVAILABILITY</span>
       </div>
-      <div class="pairs" style="margin-top:0.75rem;">
-        <div><dt>Distance</dt><dd><strong>${esc(h.distance)}</strong></dd></div>
-        <div><dt>Facility Type</dt><dd>${esc(h.type)}</dd></div>
-        <div><dt>Trauma Level</dt><dd><span class="badge" style="background:#eef6f7; color:var(--deep); border-color:#cce1e4;">${esc(h.trauma_level)}</span></dd></div>
-        <div><dt>ICU Capacity</dt><dd style="color:#1e7e48; font-weight:700;">${esc(String(h.icu_beds))} Beds (Simulated)</dd></div>
-      </div>
-      <div class="actions" style="margin-top:1rem;">
-        <a class="btn primary" href="tel:${esc(h.phone)}" style="text-decoration:none;">☎ Simulate Direct Call (${esc(h.phone)})</a>
+      ${pairs({
+        Distance: h.distance,
+        "Facility Type": h.type,
+        "Trauma Level": h.trauma_level,
+        "ICU Capacity": `${h.icu_beds} Beds (Simulated)`,
+      })}
+      <div class="actions">
+        <a class="btn primary" href="tel:${esc(h.phone)}">☎ Simulate Direct Call (${esc(h.phone)})</a>
         <a class="btn" target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/?mlat=${h.latitude}&mlon=${h.longitude}#map=16/${h.latitude}/${h.longitude}">⌖ View Map</a>
       </div>
     </article>
@@ -130,17 +136,18 @@ export async function nearbyHospitalsView() {
         "Pune region emergency facilities and trauma readiness.",
       ),
     ) +
-    '<div class="card" style="background:#fff9e6; border:1px solid #ffd57a; color:#805a00; font-size:0.88rem; line-height:1.5;">' +
+    '<div class="warn" style="margin-bottom:1rem; font-size:0.9rem;">' +
     "<strong>SAFETY COMPLIANCE:</strong> Real-time hospital bed availability and trauma readiness are labeled SIMULATED. " +
     "Never claim hospital bed availability or readiness without clinician verification. " +
-    'In urgent life-threatening situations, dial <strong style="color:var(--red);">112</strong> directly.' +
+    'In urgent life-threatening situations, dial <strong>112</strong> directly.' +
     "</div>" +
     '<div class="chips" style="margin:1rem 0;">' +
     b("filter-all", "All Facilities", activeFilter === "ALL" ? "✓" : "") +
-    b("filter-l1", "Level 1 Trauma Centers", activeFilter === "L1" ? "✓" : "") +
-    b("filter-l2", "Level 2 Trauma Centers", activeFilter === "L2" ? "✓" : "") +
+    b("filter-l1", "Level 1 Trauma", activeFilter === "L1" ? "✓" : "") +
+    b("filter-l2", "Level 2 Trauma", activeFilter === "L2" ? "✓" : "") +
+    b("sort-gps", userCoords ? "Sorted by Live GPS ✓" : "Sort by My GPS", "⌖", "optional") +
     "</div>" +
-    '<div class="grid" style="grid-template-columns:1fr; gap:1rem;">' +
+    '<div class="stack">' +
     cardsHtml +
     "</div>" +
     "</div>";
@@ -157,5 +164,25 @@ export async function nearbyHospitalsView() {
   bind("filter-l2", () => {
     activeFilter = "L2";
     nearbyHospitalsView();
+  });
+  bind("sort-gps", () => {
+    if (!navigator.geolocation) {
+      userCoords = { lat: 18.5913, lng: 73.7389 };
+      notice("Using Hinjewadi Chowk coordinates to sort nearest hospitals.");
+      return nearbyHospitalsView();
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        userCoords = { lat: p.coords.latitude, lng: p.coords.longitude };
+        notice("Sorted hospitals by your live GPS coordinates.");
+        nearbyHospitalsView();
+      },
+      () => {
+        userCoords = { lat: 18.5913, lng: 73.7389 };
+        notice("GPS permission denied. Sorted from Hinjewadi Chowk, Pune.");
+        nearbyHospitalsView();
+      },
+      { timeout: 6000, enableHighAccuracy: true },
+    );
   });
 }

@@ -106,10 +106,14 @@ function landing() {
     ) +
     '</h2><p>Review reports explicitly shared with your fictional hospital.</p><span class="badge">SIMULATED</span><div class="actions">' +
     b("staff", "Hospital login · Emergency dashboard", "→", "secondary") +
+    "</div></article>" +
+    '<article class="card portal hospital"><div class="symbol" aria-hidden="true">⌖</div><h2>' +
+    esc(
+      tr("Nearby hospitals", "निकटतम अस्पताल", "जवळची रुग्णालये", "Nearby hospitals"),
+    ) +
+    '</h2><p>Browse regional trauma centers, distances, and simulated bed availability.</p><span class="badge">SIMULATED</span><div class="actions">' +
+    b("hospitals", "Nearby hospitals directory", "→", "secondary") +
     "</div></article></section>" +
-    '<div class="actions" style="margin-top:1rem;">' +
-    b("hospitals", "Nearby Hospitals Directory", "✚") +
-    "</div>" +
     (state.actor
       ? '<div class="actions">' +
         b("resume", "Continue as " + state.actor.name, "→") +
